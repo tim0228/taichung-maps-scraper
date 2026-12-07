@@ -1,0 +1,65 @@
+name: Taichung Cloud Scraper (5qi & 7qi)
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 每天 01:00, 07:00, 13:00, 19:00 自動執行（確保早上 9:00 發信前完成最新同步）
+    - cron: '0 17,23,5,11 * * *'
+  workflow_dispatch:
+    inputs:
+      zone:
+        description: '選擇執行區域 (5qi / 7qi / both)'
+        required: true
+        default: 'both'
+      max_minutes:
+        description: '單區單次執行上限分鐘數（須小於 330 以免觸及 6 小時上限）'
+        required: true
+        default: '300'
+
+jobs:
+  scrape-5qi:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.zone == '5qi' || github.event.inputs.zone == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    concurrency:
+      group: taichung-scraper-5qi
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install dependencies and Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+      - name: Run 5期 scraper and sync to Google Drive
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python run_cloud.py --zone 5qi --max-minutes ${{ github.event.inputs.max_minutes || '300' }}
+
+  scrape-7qi:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.zone == '7qi' || github.event.inputs.zone == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    concurrency:
+      group: taichung-scraper-7qi
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install dependencies and Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+      - name: Run 7期 scraper and sync to Google Drive
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python run_cloud.py --zone 7qi --max-minutes ${{ github.event.inputs.max_minutes || '300' }}
